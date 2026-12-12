@@ -1,10 +1,11 @@
+import type { CSSProperties } from 'react'
 import { memo, useCallback, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import { AnimatePresence, motion, useMotionValue, useSpring } from 'framer-motion'
 import type { Room } from '@/data/rooms'
 import HUDFrame from '@/components/HUDFrame'
 import HotspotDot from './HotspotDot'
-import { hexToRgba } from './utils'
+import { hexToRgba, seededRandoms } from './utils'
 
 /**
  * <IllustrationStage> 2.5D 插画舞台（room.md §1 / §3）
@@ -69,14 +70,14 @@ function IllustrationStageInner({
 
   return (
     <motion.div
-      initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 1.15, filter: 'blur(10px)' }}
+      initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 1.035, filter: 'blur(3px)' }}
       animate={reduced ? { opacity: 1 } : { opacity: 1, scale: 1, filter: 'blur(0px)' }}
-      transition={{ duration: reduced ? 0.4 : 0.9, delay: enterDelay, ease: EASE_OUT }}
+      transition={{ duration: reduced ? 0.2 : 0.7, delay: enterDelay, ease: EASE_OUT }}
     >
       <HUDFrame color={hexToRgba(room.starColor, 0.4)}>
         <div
           ref={frameRef}
-          className="relative aspect-square w-full touch-pan-y overflow-hidden rounded-lg"
+          className="room-art relative aspect-square w-full touch-pan-y overflow-hidden rounded-lg"
           onMouseMove={handleMouseMove}
           onMouseLeave={handleMouseLeave}
           onClick={() => onActiveHotspot(null)}
@@ -150,6 +151,9 @@ function IllustrationStageInner({
             )}
           </AnimatePresence>
 
+          <div className="room-light-wash" aria-hidden data-still={reduced} />
+          {!reduced && <div className="room-motes" aria-hidden>{seededRandoms(room.id, 18).map((v, i) => <i key={i} style={{ left: `${v * 100}%`, top: `${(v * 173 + i * 11) % 100}%`, '--mote-delay': `${-i * 1.7}s`, '--mote-duration': `${12 + v * 14}s` } as CSSProperties} />)}</div>}
+          <div className="room-art-vignette" aria-hidden />
           {/* 脉冲热点 ×3 */}
           {room.hotspots.map((spot, i) => (
             <HotspotDot

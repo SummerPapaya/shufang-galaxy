@@ -11,7 +11,7 @@ import { useAppStore } from '@/store'
 import type { UniverseControls } from './controls'
 import { REDUCED_MOTION, clamp, easeInOutCubic, easeOutCubic } from './controls'
 import type { StarPosition } from './starPositions'
-import { STAR_POSITIONS, directionToYawPitch, starWorldPosition } from './starPositions'
+import { getRoomStarPositions, directionToYawPitch, starWorldPosition } from './starPositions'
 import { makeCoreTexture, makeGlowTexture, makeRingTexture } from './textures'
 
 /**
@@ -88,7 +88,7 @@ export default function RoomStars({ controls, rooms }: RoomStarsProps) {
       }
     })()
     const list: StarNode[] = []
-    for (const spec of STAR_POSITIONS) {
+    for (const spec of getRoomStarPositions(rooms.map(({ id }) => id))) {
       const room = rooms.find((r) => r.id === spec.id)
       if (!room) continue
       list.push({

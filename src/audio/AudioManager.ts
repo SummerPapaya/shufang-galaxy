@@ -65,10 +65,11 @@ export interface AudioManagerState {
   ambienceTrackId: AmbienceTrackId
   /** ambience 是否已启动 */
   ambienceStarted: boolean
-  /** 当前正在播放的朗读者 sample 的 room id（无则 null） */
+  /** 当前朗读单集的稳定标识 */
   playingId: string | null
-  /** sample 是否处于播放中（非暂停） */
   playing: boolean
+  sampleLoading: boolean
+  sampleError: boolean
   /** 当前 sample 播放进度 0–1 */
   progress: number
   /** 当前 sample 时长（秒，未知为 0） */
@@ -110,6 +111,7 @@ function pickRandomTrack(exclude?: AmbienceTrackId | null): AmbienceTrackId {
 class AudioManager {
   private ambience: HTMLAudioElement | null = null
   private sample: HTMLAudioElement | null = null
+  private sampleRequested = false
   private ambienceTarget = AMBIENCE_VOLUME.landing
   private ducked = false
   private unlocked = false
@@ -126,6 +128,8 @@ class AudioManager {
     ambienceStarted: false,
     playingId: null,
     playing: false,
+    sampleLoading: false,
+    sampleError: false,
     progress: 0,
     duration: 0,
   }
@@ -200,9 +204,7 @@ class AudioManager {
     if (this.sample) {
       this.sample.muted = false
       this.sample.volume = 1
-      if (this.state.playing && this.state.playingId) {
-        void this.sample.play().catch(() => {})
-      }
+      if (this.sampleRequested) this.resumeSample(this.sample)
     }
     // 菜单点击是用户手势：即使还没点「进入星空」，也应立刻起播，
     // 这样右下角声波才能在片花真正响起时动起来。
@@ -336,6 +338,7 @@ class AudioManager {
     el.muted = true
     el.volume = 0
     el.pause()
+    this.emit({ playing: false, sampleLoading: false })
   }
 
   private effectiveAmbienceVolume(): number {
@@ -387,98 +390,104 @@ class AudioManager {
 
   /* ── 朗读者 sample ────────────────────────────────── */
 
-  /**
-   * 播放某书房的朗读 sample（淡入）；若有其它 sample 在播，300ms 淡出后切换。
-   * 播放期间暂停背景片花，停止后恢复。
-   */
-  play(roomId: string, src?: string) {
-    const url = src ?? `/assets/audio/${roomId}.mp3`
-    this.duck(true)
-
-    const startNew = () => {
-      this.stopSampleImmediate()
-      const el = new Audio(url)
-      el.volume = 0
-      el.muted = this.state.muted || this.state.ambienceMode === 'muted'
-      this.sample = el
-      this.wireSampleEvents(roomId, el)
-      void el.play().catch(() => {})
-      this.fadeSampleTo(
-        el,
-        this.state.muted || this.state.ambienceMode === 'muted' ? 0 : 1,
-        FADE_MS,
-      )
-      this.emit({ playingId: roomId, playing: true, progress: 0, duration: 0 })
-    }
-
-    if (this.sample && !this.sample.paused) {
-      const old = this.sample
-      this.fadeSampleTo(old, 0, SWAP_FADE_MS, () => {
-        old.pause()
-        if (this.sample === old) this.sample = null
-      })
-      window.setTimeout(startNew, SWAP_FADE_MS)
-    } else {
-      startNew()
-    }
+  /** 在点击事件中直接发起音频播放，保留移动浏览器的用户手势。 */
+  play(episodeId: string, src: string) {
+    this.releaseSample()
+    const el = new Audio(src)
+    el.volume = 0
+    el.muted = this.state.muted
+    this.sample = el
+    this.sampleRequested = true
+    this.wireSampleEvents(el)
+    this.emit({ playingId: episodeId, playing: false, sampleLoading: false, sampleError: false, progress: 0, duration: 0 })
+    if (!el.muted) this.resumeSample(el)
   }
 
-  /** 停止当前 sample（淡出 300ms），ambience 恢复基准音量 */
   stop() {
+    if (!this.sample) return
+    this.releaseSample()
+    this.emit({ playingId: null, playing: false, sampleLoading: false, sampleError: false, progress: 0, duration: 0 })
     this.duck(false)
-    const el = this.sample
-    if (el) {
-      this.fadeSampleTo(el, 0, SWAP_FADE_MS, () => {
-        el.pause()
-        if (this.sample === el) this.sample = null
-      })
-    }
-    this.emit({ playingId: null, playing: false, progress: 0 })
   }
 
-  /** 暂停 / 恢复当前 sample（不改变 playingId） */
   toggleSample() {
     const el = this.sample
-    if (!el || !this.state.playingId) return
-    if (el.paused) {
-      void el.play().catch(() => {})
-      this.emit({ playing: true })
-    } else {
+    if (!el) return
+    this.sampleRequested = !this.sampleRequested
+    if (!this.sampleRequested) {
       el.pause()
-      this.emit({ playing: false })
+      this.emit({ playing: false, sampleLoading: false })
+      this.duck(false)
+    } else if (!el.muted) {
+      this.resumeSample(el)
     }
   }
 
-  /** 跳转到 0–1 进度 */
   seek(ratio: number) {
     const el = this.sample
-    if (!el || !el.duration) return
+    if (!el || !Number.isFinite(el.duration) || el.duration <= 0) return
     el.currentTime = clamp01(ratio) * el.duration
+    this.emit({ progress: clamp01(ratio) })
   }
 
-  private stopSampleImmediate() {
-    if (this.sample) {
-      this.sample.pause()
-      this.sample = null
-    }
+  private resumeSample(el: HTMLAudioElement) {
+    this.duck(true)
+    this.emit({ sampleLoading: true, sampleError: false })
+    void el.play().then(
+      () => {
+        if (this.sample !== el || el.paused || el.muted || !this.sampleRequested) return
+        this.fadeSampleTo(el, 1, FADE_MS)
+        this.emit({ playing: true, sampleLoading: false })
+      },
+      () => {
+        if (this.sample === el && !el.muted && this.sampleRequested) this.failSample()
+      },
+    )
+  }
+
+  private failSample() {
+    this.sampleRequested = false
+    this.emit({ playing: false, sampleLoading: false, sampleError: true })
+    this.duck(false)
+  }
+
+  private releaseSample() {
+    const el = this.sample
+    this.sample = null
+    this.sampleRequested = false
     if (this.progressTimer) {
       window.clearInterval(this.progressTimer)
       this.progressTimer = 0
     }
+    if (!el) return
+    const release = () => {
+      el.pause()
+      el.removeAttribute('src')
+      el.load()
+    }
+    if (el.paused || el.muted) {
+      const fade = this.sampleFades.get(el)
+      if (fade) cancelAnimationFrame(fade)
+      release()
+    } else {
+      this.fadeSampleTo(el, 0, SWAP_FADE_MS, release)
+    }
   }
 
-  private wireSampleEvents(roomId: string, el: HTMLAudioElement) {
+  private wireSampleEvents(el: HTMLAudioElement) {
     el.addEventListener('ended', () => {
-      if (this.state.playingId === roomId) this.stop()
+      if (this.sample === el) this.stop()
     })
-    if (this.progressTimer) window.clearInterval(this.progressTimer)
-    this.progressTimer = window.setInterval(() => {
+    el.addEventListener('error', () => {
+      if (this.sample === el) this.failSample()
+    })
+    const syncTime = () => {
       if (this.sample !== el) return
-      this.emit({
-        duration: el.duration || 0,
-        progress: el.duration ? el.currentTime / el.duration : 0,
-      })
-    }, 250)
+      const duration = Number.isFinite(el.duration) ? el.duration : 0
+      this.emit({ duration, progress: duration ? el.currentTime / duration : 0 })
+    }
+    el.addEventListener('loadedmetadata', syncTime)
+    this.progressTimer = window.setInterval(syncTime, 250)
   }
 
   private sampleFades = new WeakMap<HTMLAudioElement, number>()

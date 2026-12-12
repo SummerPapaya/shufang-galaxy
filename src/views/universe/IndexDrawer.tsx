@@ -71,9 +71,11 @@ function WormholeButton({ controls }: { controls: UniverseControls }) {
 
 export default function IndexDrawer({ rooms, controls, onSelect }: IndexDrawerProps) {
   const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
   const buttonRef = useRef<HTMLButtonElement>(null)
-  const firstItemRef = useRef<HTMLButtonElement>(null)
+  const searchRef = useRef<HTMLInputElement>(null)
   const ordered = useMemo(() => sortRoomsForIndex(rooms), [rooms])
+  const filtered = ordered.filter((room) => room.reader.toLowerCase().includes(query.trim().toLowerCase()))
 
   /* ESC 关闭 + 打开时焦点移入 / 关闭后归还焦点 */
   useEffect(() => {
@@ -82,11 +84,10 @@ export default function IndexDrawer({ rooms, controls, onSelect }: IndexDrawerPr
       if (e.key === 'Escape') setOpen(false)
     }
     window.addEventListener('keydown', onKey)
-    const timer = window.setTimeout(() => firstItemRef.current?.focus(), 120)
+    searchRef.current?.focus()
     const trigger = buttonRef.current
     return () => {
       window.removeEventListener('keydown', onKey)
-      window.clearTimeout(timer)
       trigger?.focus()
     }
   }, [open])
@@ -106,8 +107,8 @@ export default function IndexDrawer({ rooms, controls, onSelect }: IndexDrawerPr
           data-cursor="interactive"
           aria-haspopup="dialog"
           aria-expanded={open}
-          onClick={() => setOpen((v) => !v)}
-          className="flex h-7 items-center gap-1.5 rounded-full border border-starlight-faint px-3 font-hud text-[11px] uppercase tracking-[0.22em] text-starlight-dim transition-colors hover:border-gold/50 hover:text-starlight"
+          onClick={() => { setQuery(''); setOpen((v) => !v) }}
+          className="flex h-10 items-center gap-1.5 rounded-full border border-starlight-faint px-3 font-hud text-[13px] uppercase tracking-[0.08em] text-starlight-dim transition-colors hover:border-gold/50 hover:text-starlight"
         >
           书房索引
           <List className="h-3 w-3" aria-hidden />
@@ -146,7 +147,7 @@ export default function IndexDrawer({ rooms, controls, onSelect }: IndexDrawerPr
             >
               <div className="mb-6 flex items-center justify-between">
                 <h2 className="font-serif text-2xl tracking-[0.08em] text-starlight">
-                  选择一颗星
+                  朗读者索引
                 </h2>
                 <button
                   type="button"
@@ -159,13 +160,19 @@ export default function IndexDrawer({ rooms, controls, onSelect }: IndexDrawerPr
                 </button>
               </div>
 
+              <label className="mb-3 block text-sm text-starlight-dim">
+                <span className="sr-only">搜索书房朗读者</span>
+                <input ref={searchRef} type="search" value={query} onChange={(event) => setQuery(event.target.value)}
+                  placeholder="搜索朗读者" className="w-full rounded-lg border border-starlight-faint/50 bg-void/65 px-3 py-2 text-starlight placeholder:text-starlight-dim" />
+              </label>
+
               <motion.ul
                 className="scrollbar-starfield flex flex-1 flex-col gap-1 overflow-y-auto pr-1"
                 initial="hidden"
                 animate="show"
-                variants={{ show: { transition: { staggerChildren: 0.05 } } }}
+                variants={{ show: { transition: { staggerChildren: 0.015 } } }}
               >
-                {ordered.map((room, i) => (
+                {filtered.map((room, i) => (
                   <motion.li
                     key={room.id}
                     variants={{
@@ -174,7 +181,6 @@ export default function IndexDrawer({ rooms, controls, onSelect }: IndexDrawerPr
                     }}
                   >
                     <motion.button
-                      ref={i === 0 ? firstItemRef : undefined}
                       type="button"
                       data-cursor="interactive"
                       data-cursor-color={room.starColor}
@@ -215,8 +221,8 @@ export default function IndexDrawer({ rooms, controls, onSelect }: IndexDrawerPr
                 ))}
               </motion.ul>
 
-              <p className="mt-6 font-hud text-[10px] tracking-[0.22em] text-starlight-faint/70">
-                更多朗读者的书房星球开拓中…
+              <p className="mt-6 font-hud text-[10px] tracking-[0.08em] text-starlight-faint/70">
+                {filtered.length === 0 ? '未找到朗读者' : `${filtered.length} 位朗读者`}
               </p>
             </motion.aside>
           </>

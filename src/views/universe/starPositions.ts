@@ -47,6 +47,45 @@ export const STAR_POSITIONS: StarPosition[] = [
   { id: 'yiwei', az: 82, el: -16, r: 18, size: 1.0 },
 ]
 
+/**
+ * 原有房间沿用手工坐标。其余房间从球带候选点选出离已有星最远的方向，
+ * 形成分散、可瞄准的光点，同时避开相机的俯仰极限。
+ */
+export function getRoomStarPositions(roomIds: string[]): StarPosition[] {
+  const fixedIds = new Set(STAR_POSITIONS.map(({ id }) => id))
+  const positions = [...STAR_POSITIONS]
+  const occupied = positions.map(unitDirection)
+  const candidates = Array.from({ length: 240 }, (_, index) => {
+    const az = (index * 137.508) % 360
+    const el = Math.asin(((index + 0.5) / 240 * 2 - 1) * 0.86) / DEG
+    return { az, el, direction: unitDirection({ az, el }) }
+  })
+
+  const extras = [...new Set(roomIds)].filter((id) => !fixedIds.has(id))
+  extras.forEach((id, index) => {
+    let bestIndex = 0
+    let bestScore = Infinity
+    candidates.forEach(({ direction }, slot) => {
+      const nearestDot = Math.max(...occupied.map((old) =>
+        old[0] * direction[0] + old[1] * direction[1] + old[2] * direction[2],
+      ))
+      if (nearestDot < bestScore) {
+        bestScore = nearestDot
+        bestIndex = slot
+      }
+    })
+    const [candidate] = candidates.splice(bestIndex, 1)
+    occupied.push(candidate.direction)
+    positions.push({ id, az: candidate.az, el: candidate.el, r: 19 + index % 4, size: 0.86 })
+  })
+
+  return positions
+}
+
+function unitDirection({ az, el }: Pick<StarPosition, 'az' | 'el'>) {
+  return starWorldPosition({ id: '', az, el, r: 1, size: 1 })
+}
+
 const DEG = Math.PI / 180
 
 /**
