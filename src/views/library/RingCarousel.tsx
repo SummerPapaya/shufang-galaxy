@@ -1,23 +1,24 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
-import type { Book } from './books'
+import type { Book } from '@/data/catalog'
 import { hexToRgba } from '../room/utils'
+import { formatLibraryAuthor } from './formatAuthor'
 
 /**
  * <RingCarousel> 单层 3D 环形书廊（星空图书馆核心交互）
  * - 书脊朝外排在圆环上；手机端默认更小、更靠下，避免顶栏与信息卡叠压
  * - 拖拽 + 惯性；← / → 步进；60 秒 / 圈自动旋转
  * - 手机双指 pinch / spread：缩放书环（约 0.72–1.35）
- * - hover 信息卡：桌面在书脊上方，窄屏改到下方以免顶到标题
+ * - 信息卡独立于透视舞台，测量尺寸并避开标题与视口边缘
  */
 
 const DESKTOP_RADIUS = 450
-const MOBILE_RADIUS = 248
+const MOBILE_RADIUS = 300
 const PERSPECTIVE = 1500
 const DESKTOP_SPINE_W = 64
 const DESKTOP_SPINE_H = 268
-const MOBILE_SPINE_W = 46
-const MOBILE_SPINE_H = 192
+const MOBILE_SPINE_W = 60
+const MOBILE_SPINE_H = 242
 /** 拖拽像素 → 角度（度 / px） */
 const DEG_PER_PX = 0.22
 /** 惯性摩擦：速度每帧 ×0.93 */
@@ -74,7 +75,8 @@ export default function RingCarousel({ books, reduced, onSelect }: RingCarouselP
   /** 方向键步进目标角（null = 无步进） */
   const targetRef = useRef<number | null>(null)
   /** 最近一次交互时间戳（自动旋转 8 秒静默期）；入场先暂停，让正中册停留一会儿 */
-  const lastInteractRef = useRef(typeof performance !== 'undefined' ? performance.now() : 0)
+  const lastInteractRef = useRef(0)
+  useEffect(() => { lastInteractRef.current = performance.now() }, [])
   const radiusRef = useRef(isNarrow() ? MOBILE_RADIUS : DESKTOP_RADIUS)
   const scaleRef = useRef(1)
   const pinchRef = useRef<PinchState>({ active: false, startDist: 0, startScale: 1 })
@@ -91,15 +93,55 @@ export default function RingCarousel({ books, reduced, onSelect }: RingCarouselP
   const [hoverId, setHoverId] = useState<string | null>(null)
   const [narrow, setNarrow] = useState(isNarrow)
   const [ringScale, setRingScale] = useState(1)
+  const [frontIndex, setFrontIndex] = useState(0)
   const finePointer = useRef(
     typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches,
   )
 
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const cardRef = useRef<HTMLDivElement>(null)
   const setHover = (id: string | null) => {
+    if(closeTimer.current) clearTimeout(closeTimer.current)
     hoverRef.current = id
     setHoverId(id)
-    if (id) lastInteractRef.current = performance.now()
   }
+
+  const delayClose = () => { closeTimer.current=setTimeout(()=>setHover(null),180) }
+  useEffect(()=>()=>{if(closeTimer.current)clearTimeout(closeTimer.current)},[])
+  useLayoutEffect(()=>{
+    if(!hoverId || narrow) return
+    let frame=0
+    const position=()=>{
+      const card=cardRef.current, root=rootRef.current
+      const anchor=itemRefs.current[books.findIndex(b=>b.id===hoverId)]
+      if(card&&root&&anchor){
+        const a=anchor.getBoundingClientRect(),r=root.getBoundingClientRect()
+        const w=card.offsetWidth,h=card.offsetHeight,pad=16
+        const header=document.querySelector('[data-library-header]')?.getBoundingClientRect()
+        const safeTop=Math.max(pad,(header?.bottom??80)-r.top+16)
+        const bottom=Math.min(r.height,window.innerHeight-r.top)-pad
+        let x=a.left-r.left+a.width/2-w/2,y=a.top-r.top-h-28
+        if(y<safeTop){
+          y=a.bottom-r.top+16
+          if(y+h>bottom){
+            x=a.right-r.left+20
+            if(x+w>r.width-pad)x=a.left-r.left-w-20
+            y=a.top-r.top+24
+          }
+        }
+        card.style.left=`${Math.max(pad,Math.min(r.width-w-pad,x))}px`
+        card.style.top=`${Math.max(safeTop,Math.min(bottom-h,y))}px`
+        card.style.maxHeight=`${Math.max(80,bottom-safeTop)}px`
+      }
+      frame=requestAnimationFrame(position)
+    }
+    position()
+    return ()=>cancelAnimationFrame(frame)
+  },[hoverId,narrow,books])
+
+  useEffect(() => {
+    if (hoverId) lastInteractRef.current = performance.now()
+  }, [hoverId])
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 640px)')
@@ -122,6 +164,8 @@ export default function RingCarousel({ books, reduced, onSelect }: RingCarouselP
     const paint = () => {
       const els = itemRefs.current
       const radius = radiusRef.current * scaleRef.current
+      const front = ((Math.round(-angleRef.current / step) % books.length) + books.length) % books.length
+      setFrontIndex((previous) => previous === front ? previous : front)
       for (let i = 0; i < els.length; i++) {
         const el = els[i]
         if (!el) continue
@@ -173,7 +217,7 @@ export default function RingCarousel({ books, reduced, onSelect }: RingCarouselP
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [reduced])
+  }, [reduced, books.length])
 
   /* ── 方向键：← / → 步进一册 ── */
   useEffect(() => {
@@ -328,9 +372,10 @@ export default function RingCarousel({ books, reduced, onSelect }: RingCarouselP
     onSelect(book)
   }
 
+  const activeBook=books.find(b=>b.id===hoverId)
   const spineW = narrow ? MOBILE_SPINE_W : DESKTOP_SPINE_W
   const spineH = narrow ? MOBILE_SPINE_H : DESKTOP_SPINE_H
-  const stageTop = narrow ? '56%' : '48%'
+  const stageTop = narrow ? '51%' : '48%'
 
   return (
     <div
@@ -343,6 +388,19 @@ export default function RingCarousel({ books, reduced, onSelect }: RingCarouselP
       onPointerCancel={onPointerUp}
       aria-label={`星空书廊，当前缩放 ${Math.round(ringScale * 100)}%`}
     >
+      {!narrow&&activeBook&&<div ref={cardRef} className="library-book-card" role="group" aria-label="书籍信息"
+        onPointerDown={e=>e.stopPropagation()} onMouseEnter={()=>setHover(activeBook.id)} onMouseLeave={delayClose}
+        onFocus={()=>setHover(activeBook.id)} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))delayClose()}}>
+        <p className="library-book-card-title">《{activeBook.title}》</p>
+        {activeBook.author && <p className="library-book-card-author">{formatLibraryAuthor(activeBook.author)} 著</p>}
+        <p className="library-book-card-reader"><span style={{background:activeBook.starColor}}/>朗读 · {activeBook.reader}</p>
+        {activeBook.officialUrl&&<a href={activeBook.officialUrl} target="_blank" rel="noopener noreferrer" onClick={e=>e.stopPropagation()}>查看官网 ↗</a>}
+      </div>}
+      {narrow && books[frontIndex] && <div className="library-current" onPointerDown={(e) => e.stopPropagation()}>
+        <p className="library-current-number">{String(frontIndex + 1).padStart(2, '0')} / {books.length} · 正在书廊中央</p>
+        <p className="library-current-title">《{books[frontIndex].title}》</p>
+        <p>{books[frontIndex].reader} 朗读</p>
+      </div>}
       {/* 3D 舞台：手机更靠下，给顶栏与信息卡留空 */}
       <div
         className="absolute left-1/2 h-0 w-0"
@@ -390,56 +448,10 @@ export default function RingCarousel({ books, reduced, onSelect }: RingCarouselP
                       : 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1)',
                   }}
                 >
-                  {/* 信息卡：手机端在书脊上方（书环已下移，避开顶栏与播放器） */}
-                  <div
-                    aria-hidden={!hover}
-                    className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-3 w-[170px] sm:mb-4 sm:w-[190px]"
-                    style={{
-                      opacity: hover ? 1 : 0,
-                      transform: `translateX(-50%) translateY(${hover ? 0 : 8}px)`,
-                      transition: 'opacity 200ms ease, transform 200ms ease',
-                    }}
-                  >
-                    <div
-                      className="glass-panel rounded-md border p-3 backdrop-blur-md"
-                      style={{
-                        borderColor: 'rgba(245,240,230,0.18)',
-                        boxShadow: `0 0 24px ${hexToRgba(c, 0.18)}`,
-                      }}
-                    >
-                      <p className="font-serif text-[13px] leading-snug text-starlight sm:text-[14px]">
-                        《{book.title}》
-                      </p>
-                      <p className="mt-1 text-[11px] text-starlight-dim">{book.author} 著</p>
-                      <p className="mt-1.5 flex items-center gap-1.5 font-hud text-[10px] tracking-[0.14em] text-starlight-dim">
-                        <span
-                          aria-hidden
-                          className="inline-block h-1.5 w-1.5 rounded-full"
-                          style={{ backgroundColor: c, boxShadow: `0 0 6px ${hexToRgba(c, 0.8)}` }}
-                        />
-                        朗读 · {book.reader}
-                      </p>
-                      {book.externalUrl && (
-                        <a
-                          href={book.externalUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          data-cursor="interactive"
-                          data-cursor-color={c}
-                          className="pointer-events-auto mt-2 inline-flex items-center gap-1 font-hud text-[10px] tracking-[0.12em] text-gold transition-colors hover:text-starlight"
-                          onClick={(e) => e.stopPropagation()}
-                          onPointerDown={(e) => e.stopPropagation()}
-                        >
-                          打开官网特辑页
-                          <span aria-hidden>↗</span>
-                        </a>
-                      )}
-                    </div>
-                  </div>
 
                   <button
                     type="button"
-                    aria-label={`《${book.title}》，${book.author} 著，${book.reader} 朗读，点击开始聆听`}
+                    aria-label={`《${book.title}》，${book.reader}，查看单集`}
                     data-cursor="interactive"
                     data-cursor-color={c}
                     onClick={() => handleBookClick(book)}
@@ -447,13 +459,13 @@ export default function RingCarousel({ books, reduced, onSelect }: RingCarouselP
                       if (finePointer.current) setHover(book.id)
                     }}
                     onMouseLeave={() => {
-                      if (finePointer.current) setHover(null)
+                      if (finePointer.current) delayClose()
                     }}
                     onFocus={() => {
                       if (finePointer.current) setHover(book.id)
                     }}
                     onBlur={() => {
-                      if (finePointer.current) setHover(null)
+                      if (finePointer.current) delayClose()
                     }}
                     className="relative block h-full w-full overflow-hidden rounded-[4px] border outline-none backdrop-blur-sm"
                     style={{
@@ -498,7 +510,7 @@ export default function RingCarousel({ books, reduced, onSelect }: RingCarouselP
                         className="font-hud tracking-[0.12em] text-starlight-dim whitespace-nowrap"
                         style={{ fontSize: narrow ? 8 : 9, lineHeight: 1 }}
                       >
-                        {book.author}
+                        {formatLibraryAuthor(book.author)}
                       </span>
                     </span>
                   </button>

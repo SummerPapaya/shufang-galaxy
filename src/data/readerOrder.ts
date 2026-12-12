@@ -16,7 +16,7 @@ const READER_PINYIN: Record<string, string> = {
   海璐: 'hai3lu4',
   花儿: 'hua1er5',
   麦子: 'mai4zi5',
-  蜜思珂: 'mi4si1ke1',
+  蜜丝珂: 'mi4si1ke1',
   淼淼: 'miao3miao3',
   牧风: 'mu4feng1',
   闻达: 'wen2da2',
@@ -44,9 +44,10 @@ export function sortRoomsForIndex(rooms: Room[]): Room[] {
   const founder = rooms.filter((r) => r.id === FOUNDER_ID)
   const rest = rooms.filter((r) => r.id !== FOUNDER_ID)
   rest.sort((a, b) => {
-    const cmp = pinyinKey(a.reader).localeCompare(pinyinKey(b.reader), 'en')
-    if (cmp !== 0) return cmp
-    return a.reader.localeCompare(b.reader, 'zh-CN')
+    if (a.reader in READER_PINYIN && b.reader in READER_PINYIN) {
+      return pinyinKey(a.reader).localeCompare(pinyinKey(b.reader), 'en')
+    }
+    return a.reader.localeCompare(b.reader, 'zh-Hans-CN-u-co-pinyin')
   })
   return founder.concat(rest)
 }

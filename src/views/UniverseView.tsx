@@ -13,12 +13,12 @@ import RoomStars from './universe/RoomStars'
 import IndexDrawer from './universe/IndexDrawer'
 import StardustCursor from './universe/StardustCursor'
 import { CompassStrip, Crosshair, HintBar } from './universe/Hud'
-import { STAR_POSITIONS } from './universe/starPositions'
+import { getRoomStarPositions } from './universe/starPositions'
 
 /**
  * Universe · 星空漫游（universe.md）
  * 第一人称 360° 星野：~3700 背景星（单次 draw call，双层球壳 + 闪烁）+ 近景星尘 +
- * 漂移呼吸星云 + 25 颗书房星（悬停提示 / 点击飞星转场）。
+ * 漂移呼吸星云 + 朗读者书房星（悬停提示 / 点击飞星转场）。
  * 相机角度记忆：离开前保存 yaw/pitch，返回时恢复。
  * 拖动 / 方向键 / 滚轮 / 自动巡游。星尘光标跟随鼠标轨迹。
  *
@@ -140,16 +140,17 @@ function DomFallback({ rooms }: { rooms: Room[] }) {
           'radial-gradient(ellipse 140% 100% at 50% 50%, var(--nebula-mid) 0%, var(--nebula-deep) 45%, var(--void) 100%)',
       }}
     >
-      {STAR_POSITIONS.map((spec) => {
+      {getRoomStarPositions(rooms.map(({ id }) => id)).map((spec) => {
         const room = rooms.find((r) => r.id === spec.id)
         if (!room) return null
         // 方位角/高度角 → 屏幕百分比散点
         const left = 8 + ((spec.az % 360) / 360) * 84
-        const top = 40 - spec.el * 0.85
+        const top = 45 - spec.el * 0.58
         return (
           <button
             key={room.id}
             type="button"
+            aria-label={`进入${room.reader}的书房`}
             data-cursor="interactive"
             data-cursor-color={room.starColor}
             onClick={() => selectRoom(room.id)}
@@ -227,7 +228,14 @@ export default function UniverseView() {
       <IndexDrawer
         rooms={rooms}
         controls={controls}
-        onSelect={(id) => controls.requestFly?.(id)}
+        onSelect={(id) => {
+          const room = rooms.find((entry) => entry.id === id)
+          if (webgl && room?.img && controls.requestFly) controls.requestFly(id)
+          else {
+            useAppStore.getState().setUniverseCamera({ yaw: controls.yaw, pitch: controls.pitch })
+            useAppStore.getState().selectRoom(id)
+          }
+        }}
       />
       <TooltipLayer controls={controls} rooms={rooms} />
       <StardustCursor />

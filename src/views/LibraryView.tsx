@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { Radio } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Radio } from 'lucide-react'
 import { useAppStore } from '@/store'
 import { audioManager } from '@/audio/AudioManager'
 import GalaxyBackdrop from '@/components/GalaxyBackdrop'
 import TypeGlow from '@/components/TypeGlow'
-import { useBooks } from './library/books'
-import type { Book } from './library/books'
+import { useCatalog } from '@/data/catalog'
+import type { Book } from '@/data/catalog'
+import CatalogDrawer from './library/CatalogDrawer'
 import RingCarousel from './library/RingCarousel'
 import PlayerBar from './library/PlayerBar'
 import EchoWall from './library/EchoWall'
 import EchoField, { placeEcho } from './library/EchoField'
 import type { Echo } from './library/echoes'
+
+const MAX_BOOKS_PER_SHELF = 25
 
 /** 提交后：留言化作一颗带尾迹的星，沿弧线飞入星空落点 */
 function FlyingEchoStar({
@@ -155,7 +158,7 @@ function FlyingEchoStar({
 
 /**
  * <LibraryView> 星空图书馆（view === 'library'）
- * - 深邃星空中悬浮单层 3D 环形书廊（数据 /assets/books.json，中心约 top-[46%]）
+ * - 深邃星空中悬浮 3D 环形书廊，完整目录按架浏览
  * - 拖拽（惯性）/ ← → 方向键 / 自动旋转由 RingCarousel 接管；点击书脊 → 底部 PlayerBar
  * - 标题「星空图书馆」位于页面顶部安全区（pointer-events-none，绝不压住书廊）
  * - 入场：白色隧道式闪光淡入（峰值透明度 ≤0.55，呼应虫洞越迁）
@@ -165,8 +168,15 @@ function FlyingEchoStar({
  */
 export default function LibraryView() {
   const closeLibrary = useAppStore((s) => s.closeLibrary)
-  const { books, error } = useBooks()
+  const { catalog, error } = useCatalog()
+  const [catalogOpen, setCatalogOpen] = useState(false)
+  const [shelfIndex, setShelfIndex] = useState(0)
   const reduced = useReducedMotion() ?? false
+  const bookCount = catalog?.books.length ?? 0
+  const shelfCount = Math.max(1, Math.ceil(bookCount / MAX_BOOKS_PER_SHELF))
+  const shelfSize = Math.max(1, Math.ceil(bookCount / shelfCount))
+  const shelfStart = shelfIndex * shelfSize
+  const shelfEnd = Math.min(shelfStart + shelfSize, bookCount)
 
   const [activeBook, setActiveBook] = useState<Book | null>(null)
   const [echoOpen, setEchoOpen] = useState(false)
@@ -181,8 +191,18 @@ export default function LibraryView() {
   const closeEchoTimer = useRef<number | null>(null)
 
   const handleSelect = useCallback((book: Book) => {
+    setCatalogOpen(false)
+    const episode = book.episodes.find((entry) => entry.source === 'shufang')
+    if (episode) audioManager.play(episode.id, episode.audio)
+    else audioManager.stop()
     setActiveBook(book)
   }, [])
+
+  const handleCatalogSelect = (book: Book) => {
+    const index = catalog?.books.indexOf(book) ?? -1
+    if (index >= 0) setShelfIndex(Math.floor(index / shelfSize))
+    handleSelect(book)
+  }
 
   const closePlayer = useCallback(() => {
     audioManager.stop()
@@ -232,13 +252,13 @@ export default function LibraryView() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
-      if (echoOpen) return // EchoWall 自己处理 ESC
+      if (echoOpen || catalogOpen) return
       if (activeBook) closePlayer()
       else closeLibrary()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [activeBook, echoOpen, closeLibrary, closePlayer])
+  }, [activeBook, echoOpen, catalogOpen, closeLibrary, closePlayer])
 
   /* ── 离开视图：停声 ── */
   useEffect(() => () => audioManager.stop(), [])
@@ -281,6 +301,7 @@ export default function LibraryView() {
           animate={{ opacity: 1 }}
           transition={{ duration: 0.5, delay: reduced ? 0.1 : 0.5 }}
         >
+          <CatalogDrawer catalog={catalog} open={catalogOpen} onOpenChange={setCatalogOpen} onSelect={handleCatalogSelect} />
           <button
             type="button"
             aria-label="打开宇宙回声留言板"
@@ -322,16 +343,18 @@ export default function LibraryView() {
             </span>
           </h1>
           <p className="mt-1 font-hud text-[9px] uppercase tracking-[0.28em] text-starlight-faint sm:mt-1.5 sm:text-[10px] sm:tracking-[0.35em]">
-            {books ? `${books.length} Volumes` : '…'} · A Ring of Starlight
+            {catalog ? `${catalog.books.length} 条书目与专题` : '…'}
           </p>
         </motion.header>
       </div>
 
       {/* ── 环形书廊（数据就绪后点亮） ── */}
-      {books && <RingCarousel books={books} reduced={reduced} onSelect={handleSelect} />}
+      {catalog && bookCount > 0 && (
+        <RingCarousel key={shelfIndex} books={catalog.books.slice(shelfStart, shelfEnd)} reduced={reduced} onSelect={handleSelect} />
+      )}
 
       {/* 加载 / 错误态 */}
-      {!books && !error && (
+      {!catalog && !error && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
           <motion.p
             className="font-hud text-[11px] tracking-[0.35em] text-starlight-faint"
@@ -355,16 +378,32 @@ export default function LibraryView() {
       {/* ── 底部提示（播放器打开时让位） ── */}
       {!activeBook && (
         <motion.footer
-          className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center pb-6 sm:pb-6"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2.5 pb-6"
           style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.6, delay: reduced ? 0.15 : 0.7 }}
         >
+          {shelfCount > 1 && (
+            <nav aria-label="环形书架换架" className="pointer-events-auto flex items-center gap-2 rounded-full border border-gold/30 bg-void/80 px-1.5 py-1 text-gold">
+              <button type="button" aria-label="上一架" disabled={shelfIndex === 0} onClick={() => setShelfIndex(shelfIndex - 1)}
+                className="grid h-10 w-10 place-items-center rounded-full hover:bg-gold/10 disabled:opacity-35">
+                <ChevronLeft size={18} aria-hidden />
+              </button>
+              <p aria-live="polite" className="min-w-28 text-center font-hud text-xs">
+                第 {shelfIndex + 1} / {shelfCount} 架
+                <span className="mt-0.5 block text-[10px] text-starlight-dim">{shelfStart + 1}–{shelfEnd} / {bookCount}</span>
+              </p>
+              <button type="button" aria-label="下一架" disabled={shelfIndex + 1 === shelfCount} onClick={() => setShelfIndex(shelfIndex + 1)}
+                className="grid h-10 w-10 place-items-center rounded-full hover:bg-gold/10 disabled:opacity-35">
+                <ChevronRight size={18} aria-hidden />
+              </button>
+            </nav>
+          )}
           <p className="max-w-[92vw] px-3 text-center font-hud text-[10px] tracking-[0.16em] text-starlight-faint sm:text-[11px] sm:tracking-[0.22em]">
-            <span className="sm:hidden">拖拽转动 · 双指缩放 · 点星读回声</span>
+            <span className="sm:hidden">左右滑动转动书架 · 双指缩放 · 点星读回声</span>
             <span className="hidden sm:inline">
-              拖拽或按 ← → 转动书廊 · 点击带光晕的星点可读回声 · 点击书籍开始聆听
+              拖拽或按 ← → 转动当前书架 · 点击带光晕的星点可读回声
             </span>
           </p>
         </motion.footer>

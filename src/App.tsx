@@ -72,7 +72,7 @@ export default function App() {
 
   useEffect(() => {
     if (adminEchoes) return
-    void fetchRooms()
+    void fetchRooms().catch(() => { /* 视图展示加载错误 */ })
   }, [adminEchoes])
 
   useEffect(() => {
