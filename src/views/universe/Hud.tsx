@@ -13,8 +13,8 @@ import type { UniverseControls } from './controls'
  */
 
 const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1]
-const RETICLE_IDLE = 'rgba(245, 240, 230, 0.2)'
-const RETICLE_AIM_ALPHA = 0.28
+const RETICLE_IDLE = 'rgba(245, 240, 230, 0.32)'
+const RETICLE_AIM_ALPHA = 0.42
 /** 左右扫视时准星最大倾角（度） */
 const BANK_MAX_DEG = 6.5
 /** yaw 角速度（弧度/帧）→ 倾角的放大系数 */
@@ -94,8 +94,8 @@ export function Crosshair({ controls }: { controls: UniverseControls }) {
       >
         <div
           ref={reticleRef}
-          className="crosshair-reticle relative h-[72px] w-[72px] text-[rgba(245,240,230,0.2)] will-change-transform"
-          style={{ transform: 'rotate(0deg) scale(1)' }}
+          className="crosshair-reticle relative h-[72px] w-[72px] will-change-transform"
+          style={{ color: RETICLE_IDLE, transform: 'rotate(0deg) scale(1)' }}
         >
           {/* 外环刻度：慢转；十字丝本身保持相对水平，只随扫视倾转 */}
           <svg
