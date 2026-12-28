@@ -180,9 +180,9 @@ export function RoomBook({
           {book.creditNote && <p className="text-xs text-starlight-dim">{book.creditNote}</p>}
           {book.availabilityNote && <p className="text-xs text-starlight-dim">{book.availabilityNote}</p>}
           <EpisodeList episodes={book.episodes} currentId={episode?.id} onPlay={onPlay} onLeave={() => audioManager.stop()} />
-          {!book.episodes.length && book.announcementUrl && (
-            <a href={book.announcementUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-gold hover:underline">{book.announcementLabel ?? '查看发布记录'}</a>
-          )}
+          {!book.episodes.length && book.announcements.map(({ url, label }) => (
+            <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="block w-fit text-sm text-gold hover:underline">{label}</a>
+          ))}
         </div>
       )}
     </motion.div>

@@ -23,8 +23,7 @@ export interface Book {
   starColor: string
   episodes: ReadingEpisode[]
   officialUrl?: string
-  announcementUrl?: string
-  announcementLabel?: string
+  announcements: { url: string; label: string }[]
   creditNote?: string
   availabilityNote?: string
 }
@@ -116,8 +115,10 @@ function readCatalog(raw: RawCatalog): Catalog {
       spineTitle: presentation.get(entry.id)?.spineTitle,
       episodes: [...publishedEpisodes, ...externalEpisodes, ...archiveEpisodes],
       officialUrl: entry.officialBookUrl,
-      announcementUrl: entry.mentions[0]?.url,
-      announcementLabel: entry.mentions[0]?.label,
+      announcements: entry.mentions.map(({ url, label }) => ({
+        url,
+        label: label ?? '查看发布记录',
+      })),
       creditNote: entry.readingCredits.find(({ note }) => note)?.note,
       availabilityNote: entry.availabilityNote,
     }
@@ -133,6 +134,7 @@ function readCatalog(raw: RawCatalog): Catalog {
       starColor: DEFAULT_BOOK_COLOR,
       episodes: [officialEpisode(anniversary)],
       officialUrl: anniversary.pageUrl,
+      announcements: [],
     })
   }
 

@@ -40,16 +40,16 @@
     "lizhiOnlyBooks": 95,
     "overlapBooks": 39,
     "likelyEpisodePairs": 150,
-    "catalogReaders": 61,
-    "directlyCreditedReadingReaders": 59,
+    "catalogReaders": 63,
+    "directlyCreditedReadingReaders": 60,
     "uncreditedBooks": 0,
-    "projectRooms": 61,
+    "projectRooms": 63,
     "readersMissingRooms": 0,
-    "projectLibraryEntries": 152,
+    "projectLibraryEntries": 154,
     "projectLibraryEpisodes": 1107,
     "projectSharedSampleEpisodes": 0,
     "otherLizhiPrograms": 209,
-    "mentionsOnlyBooks": 3,
+    "mentionsOnlyBooks": 5,
     "projectOnlyBooks": 2,
     "qingtingOnlyBooks": 5,
     "qingtingReadingEpisodes": 48
@@ -1086,6 +1086,34 @@
       "mentionBookIds": [],
       "projectBookIds": [],
       "roomId": "xiatian"
+    },
+    {
+      "name": "小锜",
+      "aliases": [],
+      "evidence": {
+        "wechat": "https://mp.weixin.qq.com/s/QNkJ0MiNAAHLZRJKKPellQ"
+      },
+      "bookIds": [],
+      "mentionBookIds": [
+        "book-35832c7d8fde"
+      ],
+      "projectBookIds": [],
+      "roomId": "xiaoqi"
+    },
+    {
+      "name": "四比零",
+      "aliases": [],
+      "evidence": {
+        "wechat": "https://mp.weixin.qq.com/s/cffEDrzn2b1m6YUJfSF5dg"
+      },
+      "bookIds": [
+        "book-7a6b237428d8"
+      ],
+      "mentionBookIds": [
+        "book-cb3af8ada5ba"
+      ],
+      "projectBookIds": [],
+      "roomId": "sibiling"
     }
   ],
   "books": [
@@ -1097,6 +1125,11 @@
           "name": "冰花",
           "status": "lizhi_episode",
           "url": "https://www.lizhi.fm/voice/10217490175758598?userId=575"
+        },
+        {
+          "name": "四比零",
+          "status": "project_confirmed",
+          "note": "冰花与四比零共同朗读。"
         }
       ],
       "seriesNotes": [],
@@ -23958,6 +23991,66 @@
       "id": "laoqingshu",
       "status": "special",
       "availabilityNote": "一个人的书房小剧场。"
+    },
+    {
+      "book": "孤独六讲",
+      "author": "蒋勋",
+      "readingCredits": [
+        {
+          "name": "小锜",
+          "status": "project_confirmed"
+        }
+      ],
+      "seriesNotes": [],
+      "officialEpisodes": [],
+      "lizhiEpisodes": [],
+      "mentions": [
+        {
+          "names": [
+            "小锜"
+          ],
+          "status": "announcement",
+          "url": "https://mp.weixin.qq.com/s/QNkJ0MiNAAHLZRJKKPellQ",
+          "label": "查看公众号原文"
+        }
+      ],
+      "projectEntries": [],
+      "id": "book-35832c7d8fde",
+      "status": "mention",
+      "availabilityNote": "小锜朗读的正集暂未找到，保留公众号发布记录。"
+    },
+    {
+      "book": "勇者曼德拉自传：漫漫自由路",
+      "author": "曼德拉",
+      "readingCredits": [
+        {
+          "name": "四比零",
+          "status": "project_confirmed"
+        }
+      ],
+      "seriesNotes": [],
+      "officialEpisodes": [],
+      "lizhiEpisodes": [],
+      "mentions": [
+        {
+          "names": [
+            "四比零"
+          ],
+          "status": "announcement",
+          "url": "https://mp.weixin.qq.com/s/cffEDrzn2b1m6YUJfSF5dg",
+          "label": "查看公众号原文"
+        },
+        {
+          "names": [],
+          "status": "preview",
+          "url": "https://www.lizhi.fm/voice/7952366567956102?userId=575",
+          "label": "查看荔枝预告记录"
+        }
+      ],
+      "projectEntries": [],
+      "id": "book-cb3af8ada5ba",
+      "status": "mention",
+      "availabilityNote": "四比零朗读的正集暂未找到。荔枝旧目录收录了 2013 年 12 月 9 日的预告，播放状态待核。"
     }
   ],
   "otherPrograms": {

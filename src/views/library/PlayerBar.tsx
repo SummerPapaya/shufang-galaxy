@@ -52,9 +52,9 @@ export default function PlayerBar({ book, reduced, onClose }: PlayerBarProps) {
           <EpisodeList episodes={book.episodes} currentId={episode?.id} onPlay={playEpisode} onLeave={() => audioManager.stop()} />
         </div>
         {book.officialUrl && <a href={book.officialUrl} target="_blank" rel="noopener noreferrer" className="w-fit px-1 text-xs text-gold hover:underline">官网书目</a>}
-        {!book.episodes.length && book.announcementUrl && (
-          <a href={book.announcementUrl} target="_blank" rel="noopener noreferrer" className="w-fit px-1 text-xs text-gold hover:underline">{book.announcementLabel ?? '查看发布记录'}</a>
-        )}
+        {!book.episodes.length && book.announcements.map(({ url, label }) => (
+          <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="w-fit px-1 text-xs text-gold hover:underline">{label}</a>
+        ))}
       </div>
     </motion.section>
   )

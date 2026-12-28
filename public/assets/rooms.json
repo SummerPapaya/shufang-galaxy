@@ -1061,5 +1061,27 @@
     "quote": "",
     "img": "assets/rooms/xiatian.jpg",
     "hotspots": []
+  },
+  {
+    "id": "xiaoqi",
+    "title": "小锜的书房",
+    "reader": "小锜",
+    "role": "朗读者",
+    "style": "夜窗独坐",
+    "quote": "",
+    "img": "assets/rooms/xiaoqi.jpg",
+    "starColor": "#9cc0a6",
+    "hotspots": []
+  },
+  {
+    "id": "sibiling",
+    "title": "四比零的书房",
+    "reader": "四比零",
+    "role": "朗读者",
+    "style": "光落在书桌",
+    "quote": "",
+    "img": "assets/rooms/sibiling.jpg",
+    "starColor": "#e3b98a",
+    "hotspots": []
   }
 ]
