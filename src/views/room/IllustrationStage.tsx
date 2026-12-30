@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { memo, useCallback, useRef, useState } from 'react'
+import { memo, useCallback, useMemo, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import { AnimatePresence, motion, useMotionValue, useSpring } from 'framer-motion'
 import type { Room } from '@/data/rooms'
@@ -26,6 +26,9 @@ interface IllustrationStageProps {
 }
 
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1]
+// 插画四周预留视差空间，热点仍以原图的归一化坐标存储。
+const BLEED = 0.03
+const project = (v: number) => v * (1 + BLEED * 2) - BLEED
 
 function IllustrationStageInner({
   room,
@@ -65,8 +68,10 @@ function IllustrationStageInner({
     setHoveredSpot(null)
   }, [mx, my])
 
-  const highlightSpot =
-    hoveredSpot != null ? room.hotspots[hoveredSpot] : activeHotspot != null ? room.hotspots[activeHotspot] : null
+  const spots = useMemo(() => room.hotspots.map(spot => ({
+    ...spot, x: project(spot.x), y: project(spot.y),
+  })), [room.hotspots])
+  const highlightSpot = spots[hoveredSpot ?? activeHotspot ?? -1]
 
   return (
     <motion.div
@@ -78,6 +83,7 @@ function IllustrationStageInner({
         <div
           ref={frameRef}
           className="room-art relative aspect-square w-full touch-pan-y overflow-hidden rounded-lg"
+          style={{ containerType: 'inline-size' }}
           onMouseMove={handleMouseMove}
           onMouseLeave={handleMouseLeave}
           onClick={() => onActiveHotspot(null)}
@@ -99,8 +105,8 @@ function IllustrationStageInner({
 
           {/* 插画层（视差 / 移动端漂移） */}
           <motion.div
-            className="absolute inset-[-3%]"
-            style={isMobile || reduced ? undefined : { x: px, y: py }}
+            className="absolute"
+            style={{ inset: `-${BLEED * 100}%`, ...(!isMobile && !reduced && { x: px, y: py }) }}
             animate={
               isMobile && !reduced
                 ? { x: [0, 4, 0, -4, 0], y: [0, -3, 0, 3, 0] }
@@ -155,7 +161,7 @@ function IllustrationStageInner({
           {!reduced && <div className="room-motes" aria-hidden>{seededRandoms(room.id, 18).map((v, i) => <i key={i} style={{ left: `${v * 100}%`, top: `${(v * 173 + i * 11) % 100}%`, '--mote-delay': `${-i * 1.7}s`, '--mote-duration': `${12 + v * 14}s` } as CSSProperties} />)}</div>}
           <div className="room-art-vignette" aria-hidden />
           {/* 脉冲热点 ×3 */}
-          {room.hotspots.map((spot, i) => (
+          {spots.map((spot, i) => (
             <HotspotDot
               key={`${room.id}-${i}`}
               spot={spot}

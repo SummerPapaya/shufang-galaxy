@@ -159,7 +159,7 @@ export default function ImmersiveRoom({ room, reduced, listening }: { room: Room
     </div>
     <AnimatePresence>{active !== null && <motion.aside className="immersive-story" key={active} initial={{ opacity: 0, y: reduced ? 0 : 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }} aria-live="polite">
       <div><span>房间里的小事 · 0{active + 1}</span><button type="button" aria-label="关闭物件故事" onClick={() => setActive(null)}><X size={16} /></button></div>
-      <h2>{room.hotspots[active].label.split('·')[0].trim()}</h2><p>{poeticLine(room.hotspots[active].label)}</p>
+      <h2>{room.hotspots[active].label.split('·')[0].trim()}</h2><p>{room.hotspots[active].story ?? poeticLine(room.hotspots[active].label)}</p>
     </motion.aside>}</AnimatePresence>
     {failed && <p role="alert" className="immersive-load-error">书房画面暂时无法加载，请退出后重试。</p>}
   </motion.div>

@@ -14,6 +14,8 @@ export interface RoomHotspot {
   /** 0–1，相对插画高度的归一化坐标 */
   y: number
   label: string
+  /** 物件专属短句，未填写时沿用标签扩写。 */
+  story?: string
 }
 
 export interface Room {

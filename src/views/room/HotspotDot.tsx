@@ -55,17 +55,13 @@ function HotspotDotInner({
 
   const showBubble = (hovered && !active) || flashing
   // 气泡边缘翻转：热点太靠上则气泡放到下方，太靠边则对齐边缘
-  const placeBelow = spot.y < 0.28
-  const alignClass =
-    spot.x < 0.22
-      ? 'left-0 -translate-x-2'
-      : spot.x > 0.78
-        ? 'right-0 translate-x-2'
-        : 'left-1/2 -translate-x-1/2'
+  const placeBelow = spot.y < 0.42
+  // 以画框为容器，让卡片在两侧各留 8px。独立 translate 不影响入场动画。
+  const anchor = spot.x * 100
 
   return (
     <motion.div
-      className="absolute z-20 h-0 w-0"
+      className={`absolute h-0 w-0 ${active || hovered ? 'z-30' : 'z-20'}`}
       style={{ left: `${spot.x * 100}%`, top: `${spot.y * 100}%` }}
       initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0 }}
       animate={reduced ? { opacity: 1 } : { opacity: 1, scale: 1 }}
@@ -135,21 +131,24 @@ function HotspotDotInner({
           <motion.div
             key={active ? 'card' : 'bubble'}
             role={active ? 'dialog' : undefined}
-            className={`pointer-events-none absolute z-30 w-max max-w-[240px] rounded-md border px-3 py-2 text-left ${alignClass} ${
+            aria-label={active ? spot.label : undefined}
+            className={`pointer-events-none absolute left-0 z-30 w-max rounded-md border px-3 py-2 text-left ${
               placeBelow ? 'top-full mt-3' : 'bottom-full mb-3'
             }`}
             style={{
+              maxWidth: 'min(240px, 100cqw - 16px)',
+              translate: `clamp(calc(8px - ${anchor}cqw), -50%, calc(${100 - anchor}cqw - 100% - 8px))`,
               background: 'rgba(11,16,38,0.78)',
               backdropFilter: 'blur(10px)',
               WebkitBackdropFilter: 'blur(10px)',
               borderColor: hexToRgba(color, 0.35),
               pointerEvents: active ? 'auto' : 'none',
             }}
+            onClick={(e) => e.stopPropagation()}
             initial={{ opacity: 0, y: reduced ? 0 : placeBelow ? -6 : 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: reduced ? 0 : placeBelow ? -6 : 6 }}
             transition={{ duration: 0.16, ease: EASE_OUT }}
-            onClick={(e) => e.stopPropagation()}
           >
             <p className="text-[13px] font-medium leading-snug text-starlight">{spot.label}</p>
             {active && (
@@ -159,7 +158,7 @@ function HotspotDotInner({
                 animate={{ opacity: 1 }}
                 transition={{ duration: 0.25, delay: 0.05 }}
               >
-                {poeticLine(spot.label)}
+                {spot.story ?? poeticLine(spot.label)}
               </motion.p>
             )}
           </motion.div>
